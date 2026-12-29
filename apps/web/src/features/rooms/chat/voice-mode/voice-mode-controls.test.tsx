@@ -995,7 +995,7 @@ describe("Voice Mode without a voice key", () => {
 
   it("clears starting state when enter() is aborted during the legacy voice-settings fallback read", async () => {
     const runtime = createTestTeamHubRuntime();
-    let resolveSettings: (() => void) | undefined;
+    const resolveSettings: (() => void)[] = [];
     let settingsRequests = 0;
     runtime.server
       .on("GET", "/v0/tenants/{tenantId}/voice-media-policy", () => ({
@@ -1012,7 +1012,7 @@ describe("Voice Mode without a voice key", () => {
       .on("GET", "/v0/tenants/{tenantId}/voice-settings", () => {
         settingsRequests += 1;
         return new Promise((resolve) => {
-          resolveSettings = () =>
+          resolveSettings.push(() =>
             resolve({
               keep_loaded_seconds: 900,
               language: "auto",
@@ -1021,7 +1021,8 @@ describe("Voice Mode without a voice key", () => {
               silence_timeout_seconds: 0,
               speech_provider: "local" as const,
               use_gpu: true,
-            });
+            }),
+          );
         });
       });
 
@@ -1057,7 +1058,8 @@ describe("Voice Mode without a voice key", () => {
 
     // Typing in the composer aborts the in-flight fallback read; once the composer clears again, the button must recover.
     view.rerender(renderControls(false));
-    resolveSettings?.();
+    // The click can run before the initial effect, so either read can be the click's: answer both.
+    for (const answer of resolveSettings) answer();
     view.rerender(renderControls(true));
 
     await waitFor(() =>
